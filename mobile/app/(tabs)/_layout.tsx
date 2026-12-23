@@ -1,12 +1,15 @@
-import React from 'react';
+import React, { type ComponentProps } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { Tabs } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../src/theme/tokens';
 
-function Icon({ glyph, color }: { glyph: string; color: string }) {
-  // tight lineHeight so the glyph box doesn't eat the whole 48px tab bar
-  return <Text style={{ fontSize: 20, lineHeight: 22, color }}>{glyph}</Text>;
+type IconName = ComponentProps<typeof Ionicons>['name'];
+
+function Icon({ glyph, color }: { glyph: IconName; color: string }) {
+  // solid Ionicons; fixed box keeps the tab bar height stable
+  return <View style={{ height: 24, justifyContent: 'center' }}><Ionicons name={glyph} size={23} color={color} /></View>;
 }
 
 export default function TabsLayout() {
@@ -29,8 +32,8 @@ export default function TabsLayout() {
         tabBarLabelStyle: { fontSize: 11, lineHeight: 13, marginBottom: 0, maxWidth: '100%' },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: ({ color }) => <Icon glyph="⌂" color={color} /> }} />
-      <Tabs.Screen name="transactions" options={{ title: 'Activity', tabBarIcon: ({ color }) => <Icon glyph="⇄" color={color} /> }} />
+      <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: ({ color }) => <Icon glyph="home" color={color} /> }} />
+      <Tabs.Screen name="transactions" options={{ title: 'Activity', tabBarIcon: ({ color }) => <Icon glyph="swap-horizontal" color={color} /> }} />
       <Tabs.Screen
         name="add"
         options={{
@@ -52,14 +55,14 @@ export default function TabsLayout() {
                 boxShadow: `0 10px 24px ${t.shadow}`,
               }}
             >
-              <Text style={{ color: t.onPrimary, fontSize: 26, marginTop: Platform.OS === 'ios' ? -2 : 0 }}>＋</Text>
+              <Ionicons name="add" size={34} color={t.onPrimary} style={{ marginTop: Platform.OS === 'ios' ? -2 : 0 }} />
             </Pressable>
           ),
           tabBarIcon: () => null,
         }}
       />
-      <Tabs.Screen name="reports" options={{ title: 'Reports', tabBarIcon: ({ color }) => <Icon glyph="▮" color={color} /> }} />
-      <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: ({ color }) => <Icon glyph="☺" color={color} /> }} />
+      <Tabs.Screen name="reports" options={{ title: 'Reports', tabBarIcon: ({ color }) => <Icon glyph="bar-chart" color={color} /> }} />
+      <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: ({ color }) => <Icon glyph="person" color={color} /> }} />
     </Tabs>
   );
 }
