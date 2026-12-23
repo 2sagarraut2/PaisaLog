@@ -118,9 +118,9 @@ export function Chip({ label, active, onPress }: { label: string; active?: boole
   );
 }
 
-export function ProgressBar({ pct, danger }: { pct: number; danger?: boolean }) {
+export function ProgressBar({ pct, danger, neutral }: { pct: number; danger?: boolean; neutral?: boolean }) {
   const t = useTheme();
-  const color = danger || pct >= 100 ? t.danger : pct >= 75 ? t.warning : t.success;
+  const color = neutral ? t.text : danger || pct >= 100 ? t.danger : pct >= 75 ? t.warning : t.success;
   return (
     <View style={{ height: 8, borderRadius: 5, backgroundColor: t.barTrack, overflow: 'hidden' }}>
       <View style={{ height: 8, borderRadius: 5, width: `${Math.min(100, pct)}%`, backgroundColor: color }} />

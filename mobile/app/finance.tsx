@@ -160,7 +160,7 @@ function RecurringSection() {
       <Section title="Recurring" action={runDue.isPending ? 'Posting…' : 'Post due now'} onAction={() => runDue.mutate()} />
       <Card>
         {!rules?.length ? (
-          <EmptyState title="No recurring rules" hint="Rent, SIP, salary — coming in a later update" />
+          <EmptyState title="No recurring rules" hint="Rent, SIP, salary — add one above and it posts automatically when due" />
         ) : (
           rules.map((r) => (
             <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: t.line }}>

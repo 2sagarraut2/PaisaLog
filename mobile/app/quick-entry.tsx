@@ -121,7 +121,9 @@ export default function QuickEntry() {
                 </View>
                 {!!proposal.needs.category && !categoryId && (
                   <Text style={{ color: t.warning, fontSize: 12, marginBottom: 10 }}>
-                    Guessing “{proposal.categoryName ?? '—'}” — pick a category to be sure.
+                    {proposal.categoryName
+                      ? <>Guessing “{proposal.categoryName}” — pick a category to be sure.</>
+                      : 'Pick a category so reports can group this properly.'}
                   </Text>
                 )}
 

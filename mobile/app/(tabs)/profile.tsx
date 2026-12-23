@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Alert, Pressable, Text, TextInput, View } from 'react-native';
 import { Screen, Card, Section } from '../../src/components/ui';
 import { useTheme } from '../../src/theme/tokens';
+import { useThemePref } from '../../src/theme/themePref';
+import { useRouter } from 'expo-router';
 import { useAuth } from '../../src/store/auth';
 import { useMembers, useInviteMember, useMyInvitations, useAcceptInvitation, useNotifications, useMarkNotificationRead } from '../../src/hooks/queries';
 
@@ -120,6 +122,8 @@ function MembersSection() {
 
 export default function Profile() {
   const t = useTheme();
+  const router = useRouter();
+  const { pref, setPref } = useThemePref();
   const { user, workspaces, activeWorkspaceId, switchWorkspace, logout } = useAuth();
   const active = workspaces.find((w) => w.id === activeWorkspaceId);
 
@@ -162,18 +166,34 @@ export default function Profile() {
 
       <Section title="Preferences & tools" />
       <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 4 }}>
+          <Text style={{ color: t.text, fontSize: 14.5, flex: 1 }}>🌙 Theme</Text>
+          {(['system', 'light', 'dark'] as const).map((p) => (
+            <Pressable
+              key={p}
+              onPress={() => setPref(p)}
+              style={{
+                paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20, marginLeft: 6,
+                backgroundColor: pref === p ? t.primary : t.chip,
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '700', color: pref === p ? t.onPrimary : t.muted, textTransform: 'capitalize' }}>{p}</Text>
+            </Pressable>
+          ))}
+        </View>
         {[
-          ['🌙', 'Theme', 'Follows system (light/dark)'],
-          ['₹', 'Currency & timezone', 'INR · device timezone'],
-          ['🏷', 'Categories & tags', 'Phase 2'],
-          ['🎯', 'Savings goals', 'Phase 3'],
-          ['🔁', 'Recurring transactions', 'Phase 3'],
-          ['📜', 'Audit history', 'Phase 6'],
-        ].map(([icon, title, sub]) => (
-          <Pressable key={title} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: t.line }}>
-            <Text style={{ fontSize: 17, marginRight: 12 }}>{icon}</Text>
-            <Text style={{ color: t.text, fontSize: 14.5, flex: 1 }}>{title}</Text>
-            <Text style={{ color: t.muted, fontSize: 12 }}>{sub}</Text>
+          ['₹', 'Currency & timezone', 'INR · device timezone', null],
+          ['🎯', 'Budgets, goals & recurring', 'Finance tab', () => router.push('/finance')],
+          ['📜', 'Audit history', 'Activity tab', () => router.push('/(tabs)/transactions')],
+        ].map(([icon, title, sub, action]) => (
+          <Pressable
+            key={title as string}
+            onPress={action as (() => void) | undefined}
+            style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderTopWidth: 1, borderTopColor: t.line }}
+          >
+            <Text style={{ fontSize: 17, marginRight: 12 }}>{icon as string}</Text>
+            <Text style={{ color: t.text, fontSize: 14.5, flex: 1 }}>{title as string}</Text>
+            <Text style={{ color: t.muted, fontSize: 12 }}>{sub as string}</Text>
           </Pressable>
         ))}
       </Card>

@@ -3,14 +3,16 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Screen, Card, Section, MoneyText, ProgressBar, EmptyState } from '../../src/components/ui';
 import { useTheme, formatMoney } from '../../src/theme/tokens';
-import { useSummary } from '../../src/hooks/queries';
+import { useSummary, useNotifications } from '../../src/hooks/queries';
 import { useAuth } from '../../src/store/auth';
 
 export default function Dashboard() {
   const t = useTheme();
   const router = useRouter();
   const { data, isPending, isError, refetch } = useSummary();
+  const { data: notes } = useNotifications();
   const user = useAuth((s) => s.user);
+  const unreadCount = (notes ?? []).filter((n) => !n.readAt).length;
   const totalExpense = data ? BigInt(data.monthExpensePaise) : 0n;
 
   return (
@@ -19,10 +21,22 @@ export default function Dashboard() {
         <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: t.onPrimary, fontWeight: '800' }}>{(user?.name ?? '?').slice(0, 1).toUpperCase()}</Text>
         </View>
-        <View style={{ marginLeft: 12 }}>
+        <View style={{ marginLeft: 12, flex: 1 }}>
           <Text style={{ fontSize: 13, color: t.muted }}>Welcome back</Text>
           <Text style={{ fontSize: 17, fontWeight: '700', color: t.text }}>{user?.name ?? '—'}</Text>
         </View>
+        <Pressable
+          onPress={() => router.push('/notifications')}
+          hitSlop={8}
+          style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: t.card, borderWidth: 1, borderColor: t.line, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Text style={{ fontSize: 19 }}>🔔</Text>
+          {unreadCount > 0 && (
+            <View style={{ position: 'absolute', top: -3, right: -3, minWidth: 19, height: 19, borderRadius: 10, backgroundColor: t.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
+              <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800' }}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
+            </View>
+          )}
+        </Pressable>
       </View>
 
       {/* Hero */}
@@ -133,7 +147,7 @@ export default function Dashboard() {
                   <Text style={{ fontSize: 13.5, fontWeight: '600', color: t.text }}>{c.name}</Text>
                   <Text style={{ fontSize: 13, color: t.muted, fontVariant: ['tabular-nums'] }}>{formatMoney(c.amountPaise)} · {pct}%</Text>
                 </View>
-                <ProgressBar pct={pct} />
+                <ProgressBar pct={pct} neutral />
               </View>
             );
           })

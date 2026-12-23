@@ -102,7 +102,7 @@ export default function Reports() {
                 </Text>
                 <MoneyText paise={c.amountPaise} size={13} color={t.muted} />
               </View>
-              <ProgressBar pct={c.pct} />
+              <ProgressBar pct={c.pct} neutral />
               {!!c.categoryId && (
                 <Text
                   onPress={() => router.push({ pathname: '/transactions', params: { categoryId: c.categoryId!, cname: c.name } })}

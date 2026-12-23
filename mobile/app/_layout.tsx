@@ -4,6 +4,7 @@ import { Stack, router, usePathname } from 'expo-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useTheme } from '../src/theme/tokens';
+import { loadThemePref } from '../src/theme/themePref';
 import { useAuth } from '../src/store/auth';
 import { flushOfflineQueue } from '../src/api/client';
 
@@ -18,7 +19,7 @@ export default function RootLayout() {
   const user = useAuth((s) => s.user);
   const pathname = usePathname();
 
-  useEffect(() => { void bootstrap(); }, [bootstrap]);
+  useEffect(() => { void loadThemePref(); void bootstrap(); }, [bootstrap]);
 
   // Auth-aware routing: the session is the source of truth for where you belong.
   useEffect(() => {

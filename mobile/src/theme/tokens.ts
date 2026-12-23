@@ -3,6 +3,7 @@
  * Re-skin = edit this file only. Light + dark variants, one module.
  */
 import { useColorScheme } from 'react-native';
+import { useThemePref } from './themePref';
 
 export type Theme = {
   dark: boolean;
@@ -84,7 +85,10 @@ export const dark: Theme = {
 };
 
 export function useTheme(): Theme {
-  return useColorScheme() === 'dark' ? dark : light;
+  const pref = useThemePref((s) => s.pref);
+  const scheme = useColorScheme();
+  const isDark = pref === 'system' ? scheme === 'dark' : pref === 'dark';
+  return isDark ? dark : light;
 }
 
 /** Format paise (integer minor units, stringified BigInt from the API) as ₹ Indian format. */
