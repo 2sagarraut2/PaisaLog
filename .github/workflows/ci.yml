@@ -37,6 +37,7 @@ jobs:
       - run: npm ci
       - run: npx prisma migrate deploy
       - run: npx prisma generate
+      - run: npm run seed  # smoke-test.ps1 logs in as the seeded demo user
       - run: npm run build
       - run: npm run test:all
       - name: Start API for E2E smoke

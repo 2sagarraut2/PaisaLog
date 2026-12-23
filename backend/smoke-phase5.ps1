@@ -10,6 +10,12 @@ function Parse($H, $ws, $text) {
   Invoke-RestMethod -Uri "$base/workspaces/$($ws.id)/ai/parse" -Method Post -Headers $H -ContentType 'application/json' `
     -Body (@{ text = $text } | ConvertTo-Json)
 }
+# PS 5.1 hands ISO dates back as strings; pwsh 7 deserializes them to DateTime.
+# Normalize to a UTC ISO string so .StartsWith checks work on both.
+function IsoUtc($v) {
+  if ($v -is [datetime]) { return $v.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ') }
+  return [string]$v
+}
 $stamp = Get-Random
 $em = "p5-$stamp@example.com"
 $reg = Invoke-RestMethod -Uri "$base/auth/register" -Method Post -ContentType 'application/json' `
@@ -21,14 +27,14 @@ $ws = (Invoke-RestMethod -Uri "$base/workspaces" -Headers $H)[0]
 $p = Parse $H $ws 'spent 250 on groceries yesterday'
 Check 'expense: kind + exact 25000p' ($p.kind -eq 'EXPENSE' -and $p.amountPaise -eq '25000') "kind=$($p.kind) amt=$($p.amountPaise)"
 $yest = (Get-Date).ToUniversalTime().AddDays(-1).ToString('yyyy-MM-dd')
-Check 'yesterday date parsed' ($p.occurredAt.StartsWith($yest)) "at=$($p.occurredAt)"
+Check 'yesterday date parsed' ((IsoUtc $p.occurredAt).StartsWith($yest)) "at=$($p.occurredAt)"
 Check 'groceries matched a category' ($null -ne $p.categoryId) "cat=$($p.categoryName)"
 
 $p = Parse $H $ws 'received salary of 85000'
 Check 'income keyword -> INCOME, 8500000p' ($p.kind -eq 'INCOME' -and $p.amountPaise -eq '8500000') "kind=$($p.kind) amt=$($p.amountPaise)"
 
 $p = Parse $H $ws 'paid Rs. 1,250.75 for electricity bill on 15/12'
-Check 'comma amount + dd/mm date' ($p.amountPaise -eq '125075' -and $p.occurredAt.StartsWith('2026-12-15')) "amt=$($p.amountPaise) at=$($p.occurredAt)"
+Check 'comma amount + dd/mm date' ($p.amountPaise -eq '125075' -and (IsoUtc $p.occurredAt).StartsWith('2026-12-15')) "amt=$($p.amountPaise) at=$($p.occurredAt)"
 
 $p = Parse $H $ws 'transfer 5000 to savings'
 Check 'transfer detected + needs accounts' ($p.kind -eq 'TRANSFER' -and $p.needs.accounts -eq $true) "kind=$($p.kind)"
@@ -39,7 +45,7 @@ Check 'no amount -> needs.amount, still proposes' ($null -eq $p.amountPaise -and
 # Date-word digits must not become amounts
 $p = Parse $H $ws 'paid bill 3 days ago'
 Check '"3 days ago" not parsed as amount 3' (-not ($p.amountPaise -eq '300')) "amt=$($p.amountPaise)"
-Check '3-days-ago date applied' ($p.occurredAt.StartsWith((Get-Date).ToUniversalTime().AddDays(-3).ToString('yyyy-MM-dd')))
+Check '3-days-ago date applied' ((IsoUtc $p.occurredAt).StartsWith((Get-Date).ToUniversalTime().AddDays(-3).ToString('yyyy-MM-dd')))
 
 # Parse is read-only: transaction count unchanged after all parses above
 $tx = Invoke-RestMethod -Uri "$base/workspaces/$($ws.id)/transactions" -Headers $H
@@ -73,7 +79,7 @@ Check 'card balance negative exact' ($acct.currentBalance -eq '-3000000') "bal=$
 Check 'owed 3000000p, util 30%' ($acct.credit.owedPaise -eq '3000000' -and $acct.credit.utilizationPct -eq 30) "owed=$($acct.credit.owedPaise) util=$($acct.credit.utilizationPct)"
 Check 'cycle spend equals owed (same cycle)' ($acct.credit.cycleSpendPaise -eq '3000000') "cycle=$($acct.credit.cycleSpendPaise)"
 Check 'min due 5% rounded up = 150000p' ($acct.credit.minDuePaise -eq '150000') "min=$($acct.credit.minDuePaise)"
-Check 'next due date present' ($acct.credit.nextDueAt -match '^\d{4}-\d{2}-20T') "due=$($acct.credit.nextDueAt)"
+Check 'next due date present' ((IsoUtc $acct.credit.nextDueAt) -match '^\d{4}-\d{2}-20T') "due=$($acct.credit.nextDueAt)"
 
 Write-Host "`n=== PHASE 5 SMOKE RESULTS ==="
 $results | Format-Table -AutoSize
