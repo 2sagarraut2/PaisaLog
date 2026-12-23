@@ -1,24 +1,32 @@
 import React from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { Tabs } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../src/theme/tokens';
 
 function Icon({ glyph, color }: { glyph: string; color: string }) {
-  return <Text style={{ fontSize: 20, color }}>{glyph}</Text>;
+  // tight lineHeight so the glyph box doesn't eat the whole 48px tab bar
+  return <Text style={{ fontSize: 20, lineHeight: 22, color }}>{glyph}</Text>;
 }
 
 export default function TabsLayout() {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: t.accentText,
         tabBarInactiveTintColor: t.muted,
-        tabBarStyle: { backgroundColor: t.card, borderTopColor: t.line },
+        tabBarStyle: {
+          backgroundColor: t.card, borderTopColor: t.line, paddingTop: 4,
+          // fixed height (label was clipping in the default 48px bar); on iOS
+          // a forced height replaces the automatic home-indicator inset
+          height: 64 + (Platform.OS === 'ios' ? Math.max(insets.bottom, 0) : 0),
+        },
         // small enough that "Activity"/"Reports" never clip on narrow phones
         // or with the OS font size raised
-        tabBarLabelStyle: { fontSize: 11, lineHeight: 13, marginBottom: 6, maxWidth: '100%' },
+        tabBarLabelStyle: { fontSize: 11, lineHeight: 13, marginBottom: 0, maxWidth: '100%' },
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: ({ color }) => <Icon glyph="⌂" color={color} /> }} />
