@@ -17,6 +17,8 @@ docs/      Architecture decisions
 
 ## Quickstart
 
+> New machine? Full step-by-step (secrets, tunnels, data migration, builds): [SETUP.md](SETUP.md).
+
 ### 1. Database
 ```bash
 docker compose up -d db redis
