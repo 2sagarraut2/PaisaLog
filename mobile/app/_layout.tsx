@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { View, ActivityIndicator } from 'react-native';
+import { View, ActivityIndicator, Platform } from 'react-native';
 import { Stack, router, usePathname } from 'expo-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -20,6 +20,29 @@ export default function RootLayout() {
   const pathname = usePathname();
 
   useEffect(() => { void loadThemePref(); void bootstrap(); }, [bootstrap]);
+
+  // Web preview mode: make the document behave like an app shell.
+  // - lock viewport scaling so a stray pinch can't leave the page wider than
+  //   the screen (which pans horizontally and pushes the tab bar out of view)
+  // - viewport-fit=cover + dvh height so the bottom tab bar sits above the
+  //   mobile browser's toolbar instead of behind it
+  // - clip any residual document-level horizontal overflow
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const meta = document.querySelector('meta[name="viewport"]');
+    if (meta) meta.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
+    const id = 'paisalog-web-shell';
+    if (document.getElementById(id)) return;
+    const style = document.createElement('style');
+    style.id = id;
+    style.textContent = `
+      html, body { max-width: 100%; overflow-x: hidden; overscroll-behavior-x: none; }
+      #root { height: 100vh !important; height: 100dvh !important; max-width: 100%; overflow-x: hidden; }
+      /* keep the bottom tab bar clear of the home-indicator notch (viewport-fit=cover) */
+      [role="tablist"] { padding-bottom: env(safe-area-inset-bottom, 0px); }
+    `;
+    document.head.appendChild(style);
+  }, []);
 
   // Auth-aware routing: the session is the source of truth for where you belong.
   useEffect(() => {
