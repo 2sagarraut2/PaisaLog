@@ -26,3 +26,7 @@ car_*.cpp
 /ui/
 backend/build*.log
 backend/test*.log
+
+# prebuild-generated native projects (regenerate with: npx expo prebuild)
+mobile/android/
+mobile/ios/
