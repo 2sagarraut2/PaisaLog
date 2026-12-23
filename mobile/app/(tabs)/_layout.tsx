@@ -16,6 +16,10 @@ export default function TabsLayout() {
         tabBarActiveTintColor: t.accentText,
         tabBarInactiveTintColor: t.muted,
         tabBarStyle: { backgroundColor: t.card, borderTopColor: t.line },
+        // small enough that "Activity"/"Reports" never clip on narrow phones
+        // or with the OS font size raised
+        tabBarLabelStyle: { fontSize: 11, lineHeight: 13, marginBottom: 6, maxWidth: '100%' },
+        tabBarLabelNumberOfLines: 1,
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: ({ color }) => <Icon glyph="⌂" color={color} /> }} />
