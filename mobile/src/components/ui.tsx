@@ -18,7 +18,11 @@ export function Screen({ children, scroll }: { children: React.ReactNode; scroll
 
 import { ScrollView } from 'react-native';
 function Scroll({ children }: { children: React.ReactNode }) {
-  return <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: 120 }}>{children}</ScrollView>;
+  return (
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: 120, maxWidth: '100%', flexGrow: 1 }}>
+      {children}
+    </ScrollView>
+  );
 }
 
 export function Card({ children, style }: { children: React.ReactNode; style?: ViewProps['style'] }) {

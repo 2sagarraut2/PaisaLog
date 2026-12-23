@@ -77,8 +77,8 @@ function MembersSection() {
             {members?.members.map((m) => (
               <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: t.line }}>
                 <View style={{ flex: 1, marginRight: 8 }}>
-                  <Text style={{ color: t.text, fontWeight: '600', fontSize: 14 }}>{m.user.name}</Text>
-                  <Text style={{ color: t.muted, fontSize: 12 }}>{m.user.email}</Text>
+                  <Text style={{ color: t.text, fontWeight: '600', fontSize: 14 }} numberOfLines={1}>{m.user.name}</Text>
+                  <Text style={{ color: t.muted, fontSize: 12 }} numberOfLines={1} ellipsizeMode="middle">{m.user.email}</Text>
                 </View>
                 <Text style={{ color: m.status === 'ACTIVE' ? t.success : t.warning, fontSize: 12, fontWeight: '700', marginRight: 8 }}>
                   {m.status}
@@ -88,7 +88,7 @@ function MembersSection() {
             ))}
             {members?.invitations.map((inv) => (
               <View key={inv.id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: t.line }}>
-                <Text style={{ color: t.muted, flex: 1 }}>{inv.email} · invited as {inv.role}</Text>
+                <Text style={{ color: t.muted, flex: 1, marginRight: 6 }} numberOfLines={1} ellipsizeMode="middle">{inv.email} · invited as {inv.role}</Text>
                 <Text style={{ color: t.warning, fontSize: 12, fontWeight: '700' }}>PENDING</Text>
               </View>
             ))}
@@ -166,8 +166,8 @@ export default function Profile() {
 
       <Section title="Preferences & tools" />
       <Card>
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 4 }}>
-          <Text style={{ color: t.text, fontSize: 14.5, flex: 1 }}>🌙 Theme</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 4, flexWrap: 'wrap', rowGap: 8 }}>
+          <Text style={{ color: t.text, fontSize: 14.5, flexShrink: 1, marginRight: 6 }}>🌙 Theme</Text>
           {(['system', 'light', 'dark'] as const).map((p) => (
             <Pressable
               key={p}
