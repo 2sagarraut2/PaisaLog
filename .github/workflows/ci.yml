@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: paisalog
+          POSTGRES_PASSWORD: paisalog
+          POSTGRES_DB: paisalog
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U paisalog"
+          --health-interval 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://paisalog:paisalog@localhost:5432/paisalog?schema=public
+      JWT_ACCESS_SECRET: ci-access-secret-not-for-production
+      JWT_REFRESH_SECRET: ci-refresh-secret-not-for-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npx prisma migrate deploy
+      - run: npx prisma generate
+      - run: npm run build
+      - run: npm run test:all
+      - name: Start API for E2E smoke
+        run: |
+          nohup node dist/main.js > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:3000/docs-json > /dev/null && exit 0; sleep 2; done
+          echo "API did not become ready"; cat server.log; exit 1
+      - name: E2E smoke suites (self-seeding, fresh users)
+        run: |
+          sleep 70  # pace the batch: smoke scripts together make ~8 registrations, and auth routes allow 10/min/IP
+          for s in smoke-test smoke-members smoke-phase3 smoke-phase4 smoke-phase5 smoke-phase6; do
+            echo "::group::$s"
+            pwsh -NoProfile -ExecutionPolicy Bypass -File "./$s.ps1"
+            echo "::endgroup::"
+            sleep 20
+          done
+      - name: Show API log on failure
+        if: failure()
+        run: tail -n 80 server.log || true
+
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit

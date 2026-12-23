@@ -1,0 +1,464 @@
+// PaisaLog schema — Phase 1 foundation.
+// Money rule: ALL monetary values are integer minor units (paise) as BigInt. Never Float.
+// Timestamps: UTC in DB; client renders in device timezone.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- Identity & workspace ----------
+
+model User {
+  id           String    @id @default(uuid(7))
+  email        String    @unique
+  phone        String?   @unique
+  passwordHash String
+  name         String
+  avatarUrl    String?
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  memberships      WorkspaceMember[]
+  createdAccounts  Account[]         @relation("AccountCreatedBy")
+  transactions     Transaction[]     @relation("TxPaidBy")
+  auditLogs        AuditLog[]
+  refreshTokens    RefreshToken[]
+  notifications    Notification[]
+}
+
+model Workspace {
+  id        String   @id @default(uuid(7))
+  name      String
+  currency  String   @default("INR") @db.Char(3)
+  timezone  String   @default("Asia/Kolkata")
+  ownerId   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt DateTime?
+
+  members     WorkspaceMember[]
+  roles       Role[]
+  accounts    Account[]
+  categories  Category[]
+  transactions Transaction[]
+  budgets     Budget[]
+  auditLogs   AuditLog[]
+  invitations Invitation[]
+  recurringRules RecurringRule[]
+  savingsGoals   SavingsGoal[]
+}
+
+model WorkspaceMember {
+  id          String       @id @default(uuid(7))
+  workspaceId String
+  userId      String
+  roleId      String
+  status      MemberStatus @default(ACTIVE)
+  createdAt   DateTime     @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id])
+  user      User      @relation(fields: [userId], references: [id])
+  role      Role      @relation(fields: [roleId], references: [id])
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+}
+
+enum MemberStatus {
+  ACTIVE
+  INVITED
+  DEACTIVATED
+}
+
+// ---------- RBAC: granular, admin-configurable ----------
+
+model Role {
+  id          String  @id @default(uuid(7))
+  workspaceId String
+  name        String
+  isSystem    Boolean @default(false) // system ADMIN/MEMBER roles cannot be deleted
+
+  workspace   Workspace         @relation(fields: [workspaceId], references: [id])
+  permissions RolePermission[]
+  members     WorkspaceMember[]
+
+  @@unique([workspaceId, name])
+}
+
+
+// Permissions are granular strings, e.g. "transactions:create", "reports:export".
+// Admin role carries "*". Adding a new permission never needs a migration.
+model RolePermission {
+  id         String @id @default(uuid(7))
+  roleId     String
+  permission String
+
+  role Role @relation(fields: [roleId], references: [id])
+
+  @@unique([roleId, permission])
+}
+
+// ---------- Accounts ----------
+
+enum AccountType {
+  SAVINGS
+  CURRENT
+  CASH
+  CREDIT_CARD
+  WALLET
+  FIXED_DEPOSIT
+  OTHER
+}
+
+enum AccountStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+model Account {
+  id             String        @id @default(uuid(7))
+  workspaceId    String
+  name           String
+  bankName       String?
+  type           AccountType   @default(SAVINGS)
+  currency       String        @default("INR") @db.Char(3)
+  openingBalance BigInt        @default(0) // paise
+  currentBalance BigInt        @default(0) // projection of opening + posted legs
+  color          String?
+  icon           String?
+  minBalance     BigInt?       // low-balance alert threshold (paise)
+  creditLimit    BigInt?       // paise — CREDIT_CARD only
+  billDay        Int?          // 1..28 statement closing day (CREDIT_CARD)
+  dueDay         Int?          // 1..28 payment due day (CREDIT_CARD)
+  notes          String?
+  status         AccountStatus @default(ACTIVE)
+  createdById    String
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  deletedAt      DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id])
+  createdBy User      @relation("AccountCreatedBy", fields: [createdById], references: [id])
+  legs      TransactionLeg[]
+
+  @@index([workspaceId, status])
+}
+
+// ---------- Categories ----------
+
+enum CategoryType {
+  EXPENSE
+  INCOME
+}
+
+model Category {
+  id          String       @id @default(uuid(7))
+  workspaceId String
+  name        String
+  type        CategoryType
+  icon        String?
+  color       String?
+  description String?
+  parentId    String?
+  isActive    Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  deletedAt   DateTime?
+
+  workspace  Workspace  @relation(fields: [workspaceId], references: [id])
+  parent     Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children   Category[] @relation("CategoryTree")
+  transactions Transaction[]
+
+  @@unique([workspaceId, name, type])
+  @@index([workspaceId, type])
+}
+
+// ---------- Transactions (the financial core) ----------
+
+enum TxKind {
+  EXPENSE
+  INCOME
+  TRANSFER
+  REVERSAL
+}
+
+enum TxStatus {
+  POSTED
+  PENDING
+  REVERSED
+}
+
+enum LegDirection {
+  DEBIT  // money leaves the account
+  CREDIT // money enters the account
+}
+
+model Transaction {
+  id             String     @id @default(uuid(7))
+  workspaceId    String
+  kind           TxKind
+  status         TxStatus   @default(POSTED)
+  title          String
+  description    String?
+  amountPaise    BigInt // total amount, always positive
+  currency       String     @default("INR") @db.Char(3)
+  categoryId     String?
+  paidByUserId   String
+  occurredAt     DateTime   @db.Timestamptz(6)
+  paymentMethod  String?
+  tags           String[]   @default([])
+  notes          String?
+  isRecurring    Boolean    @default(false)
+  attachmentUrl  String?
+  reversalOfId   String?    // set when this tx reverses another (deletion = reversal)
+  idempotencyKey String? // offline/queue dedupe
+  createdById    String
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  deletedAt      DateTime?
+
+  workspace Workspace        @relation(fields: [workspaceId], references: [id])
+  category  Category?        @relation(fields: [categoryId], references: [id])
+  paidBy    User             @relation("TxPaidBy", fields: [paidByUserId], references: [id])
+  legs      TransactionLeg[]
+  splits    TransactionSplit[]
+  transfer  Transfer?
+
+  @@unique([workspaceId, idempotencyKey])
+  @@index([workspaceId, occurredAt])
+  @@index([workspaceId, categoryId])
+  @@index([workspaceId, kind, status])
+}
+
+// Every posted transaction moves money through balanced legs.
+// EXPENSE: one DEBIT leg. INCOME: one CREDIT leg. TRANSFER: DEBIT + CREDIT.
+// Account.currentBalance is recomputed from these legs inside the same DB transaction.
+model TransactionLeg {
+  id            String       @id @default(uuid(7))
+  transactionId String
+  accountId     String
+  direction     LegDirection
+  amountPaise   BigInt // always positive; sign comes from direction
+
+  transaction Transaction @relation(fields: [transactionId], references: [id])
+  account     Account     @relation(fields: [accountId], references: [id])
+
+  @@index([accountId, transactionId])
+}
+
+// Splitting one expense across categories; sum(splits) must equal transaction.amountPaise.
+// Enforced in the service layer inside the same DB transaction (portable), plus
+// a deferrable constraint trigger added in the initial migration (belt & braces).
+model TransactionSplit {
+  id            String @id @default(uuid(7))
+  transactionId String
+  categoryId    String
+  amountPaise   BigInt
+
+  transaction Transaction @relation(fields: [transactionId], references: [id])
+
+  @@index([transactionId])
+}
+
+// Transfer metadata on top of a TRANSFER transaction with two legs.
+// Transfers are excluded from income/expense aggregates by kind.
+model Transfer {
+  id            String  @id @default(uuid(7))
+  transactionId String  @unique
+  fromAccountId String
+  toAccountId   String
+  reference     String?
+  note          String?
+
+  transaction Transaction @relation(fields: [transactionId], references: [id])
+}
+
+// ---------- Budgets ----------
+
+model Budget {
+  id            String   @id @default(uuid(7))
+  workspaceId   String
+  name          String
+  categoryId    String?  // null = overall workspace budget
+  period        String   @default("MONTHLY") // MONTHLY | WEEKLY | ANNUAL | ONE_TIME
+  amountPaise   BigInt
+  rollover      Boolean  @default(false)
+  thresholdPcts Int[]    @default([50, 75, 90, 100])
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  deletedAt     DateTime?
+
+  workspace Workspace      @relation(fields: [workspaceId], references: [id])
+  alerts    BudgetAlert[]
+
+  @@index([workspaceId])
+}
+
+// One row per fired threshold -> dedupe ("avoid duplicate notifications").
+model BudgetAlert {
+  id           String   @id @default(uuid(7))
+  budgetId     String
+  workspaceId  String
+  periodKey    String // e.g. "2026-12"
+  thresholdPct Int
+  firedAt      DateTime @default(now())
+
+  budget Budget @relation(fields: [budgetId], references: [id])
+
+  @@unique([budgetId, periodKey, thresholdPct])
+}
+
+// ---------- Recurring transactions ----------
+
+enum RecurrenceFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+  QUARTERLY
+  ANNUALLY
+}
+
+model RecurringRule {
+  id          String                @id @default(uuid(7))
+  workspaceId String
+  kind        TxKind // EXPENSE | INCOME (TRANSFER supported)
+  title       String
+  amountPaise BigInt
+  categoryId  String?
+  accountId   String
+  toAccountId String?
+  frequency   RecurrenceFrequency   @default(MONTHLY)
+  nextRunAt   DateTime
+  endDate     DateTime?
+  autoPost    Boolean               @default(true)
+  active      Boolean               @default(true)
+  createdById String
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  workspace Workspace      @relation(fields: [workspaceId], references: [id])
+  runs      RecurringRun[]
+
+  @@index([workspaceId, active, nextRunAt])
+}
+
+// Idempotency for posting: a (rule, scheduled date) pair can only ever post once.
+model RecurringRun {
+  id            String    @id @default(uuid(7))
+  ruleId        String
+  scheduledFor  DateTime
+  transactionId String?
+  postedAt      DateTime  @default(now())
+
+  rule RecurringRule @relation(fields: [ruleId], references: [id])
+
+  @@unique([ruleId, scheduledFor])
+}
+
+// ---------- Savings goals ----------
+
+model SavingsGoal {
+  id          String    @id @default(uuid(7))
+  workspaceId String
+  name        String
+  targetPaise BigInt
+  deadline    DateTime?
+  archivedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  workspace     Workspace            @relation(fields: [workspaceId], references: [id])
+  contributions GoalContribution[]
+
+  @@index([workspaceId])
+}
+
+model GoalContribution {
+  id          String   @id @default(uuid(7))
+  goalId      String
+  amountPaise BigInt // negative = withdrawal
+  note        String?
+  createdAt   DateTime @default(now())
+
+  goal SavingsGoal @relation(fields: [goalId], references: [id])
+
+  @@index([goalId])
+}
+
+// ---------- Notifications ----------
+
+model Notification {
+  id          String    @id @default(uuid(7))
+  workspaceId String?
+  userId      String
+  kind        String // budget.threshold | recurring.posted | member.joined | ...
+  title       String
+  body        String
+  deepLink    String?
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, readAt, createdAt])
+}
+
+
+// ---------- Auth sessions & audit ----------
+
+model Invitation {
+  id          String   @id @default(uuid(7))
+  workspaceId String
+  email       String
+  role        String   @default("Member")
+  token       String   @unique
+  invitedById String
+  status      String   @default("PENDING") // PENDING | ACCEPTED | REVOKED | EXPIRED
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id])
+
+  @@unique([workspaceId, email])
+  @@index([email])
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid(7))
+  userId    String
+  tokenHash String    @unique // sha256 of the opaque token; raw token never stored
+  userAgent String?
+  ip        String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid(7))
+  workspaceId String?
+  userId      String?
+  entity      String // e.g. "Transaction"
+  entityId    String
+  action      String // CREATE | UPDATE | REVERSE | DELETE(SOFT)
+  diff        Json? // before/after JSON
+  ip          String?
+  createdAt   DateTime @default(now())
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id])
+  user      User?      @relation(fields: [userId], references: [id])
+
+  @@index([workspaceId, createdAt])
+  @@index([entity, entityId])
+}

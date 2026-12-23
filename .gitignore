@@ -1,0 +1,28 @@
+# dependencies & builds
+node_modules/
+dist/
+dist-bundle/
+web-build/
+.expo/
+*.tsbuildinfo
+
+# secrets — NEVER commit
+.env
+.env.*
+!.env.example
+
+# test/load artifacts
+backend/server.log
+backend/loadtest-*.json
+
+# editor & OS noise
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# non-PaisaLog strays
+car_*.cpp
+/ui/
+backend/build*.log
+backend/test*.log
